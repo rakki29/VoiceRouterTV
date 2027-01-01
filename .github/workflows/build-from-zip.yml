@@ -1,0 +1,46 @@
+name: Build APK from ZIP
+
+on:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-from-zip.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip latest versioned archive
+        run: |
+          ZIP_FILE=$(ls -1v VoiceRouterTV-*.zip | tail -n 1)
+          echo "Using archive: $ZIP_FILE"
+          rm -rf project_src && mkdir -p project_src
+          unzip -o "$ZIP_FILE" -d project_src
+          ls -la project_src
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Debug APK
+        working-directory: project_src
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoiceRouterTV-debug-apk
+          path: project_src/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
